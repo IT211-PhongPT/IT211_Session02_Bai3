@@ -1,0 +1,67 @@
+PHAN TICH - API QUAN LY KHO HANG
+=================================
+
+1. VAI TRO CUA HTTP STATUS CODES TRONG ROBUST API
+--------------------------------------------------
+HTTP Status Code la "ngon ngu chung" giua server va client.
+Thay vi client phai doc va phan tich noi dung body de biet
+thanh cong hay that bai, status code cho biet ngay lap tuc:
+
+- 2xx: Thanh cong (200 OK, 201 Created, 204 No Content)
+- 4xx: Loi do client (400 Bad Request, 404 Not Found)
+- 5xx: Loi do server (500 Internal Server Error)
+
+Mot "robust API" su dung status code dung nghia giup:
+- Client xu ly loi chinh xac ma khong can doc body
+- Developer debug nhanh hon
+- He thong monitoring/alerting hoat dong chinh xac
+- Cac thu vien HTTP phia client (Axios, Retrofit...) tu dong
+  xu ly retry, error handling dua tren status code
+
+
+2. TRA VE null THAY VI ResponseEntity VOI 404
+----------------------------------------------
+Neu method tra ve null khi khong tim thay Item:
+
+    @GetMapping("/{id}")
+    public Item getItem(@PathVariable Long id) {
+        return null; // SAI
+    }
+
+Spring Boot se tra ve:
+- Status: 200 OK  <-- SAI! Client nghi thanh cong
+- Body: rong hoac "{}"
+
+Hau qua voi client:
+- Ung dung quet ma vach nhan 200 OK, nghi thanh cong,
+  nhung body rong -> crash khi try parse
+- He thong dat hang online khong biet san pham khong ton tai,
+  van tiep tuc xu ly don hang -> loi nghiep vu nghiem trong
+- Kho debug vi log chi thay "200 OK", khong thay loi nao
+
+Dung cach:
+    return new ResponseEntity<>(HttpStatus.NOT_FOUND); // 404
+Client nhan 404 -> biet ngay san pham khong ton tai -> xu ly dung
+
+
+3. TAI SAO CAN JACKSON DATAFORMAT XML?
+---------------------------------------
+Spring Boot mac dinh chi biet chuyen doi Java Object sang JSON
+(thong qua Jackson). De ho tro XML, can them:
+
+    jackson-dataformat-xml
+
+Khi co dependency nay:
+- Spring Boot tu dong dang ky XmlMapper
+- Khi client gui header "Accept: application/xml",
+  Spring chon XmlMapper de serialize thay vi JsonMapper
+- Khi client gui "Accept: application/json" hoac khong co header,
+  van dung JSON nhu binh thuong
+
+Annotation @JacksonXmlRootElement tren class Item giup dinh nghia
+ten the XML goc, vi du:
+    <Item>
+        <id>1</id>
+        <name>Gao ST25</name>
+    </Item>
+Thay vi ten mac dinh co the bi sai dinh dang.
